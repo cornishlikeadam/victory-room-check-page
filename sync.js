@@ -67,7 +67,8 @@ function showSync() {
 }
 
 // Replace a stored review only if the reviewer has not saved a newer one in the meantime.
-function storeIf(entry, allowed) {
+async function storeIf(entry, allowed) {
+  const packed = await packReview(entry);
   return new Promise((resolve, reject) => {
     const tx = db.transaction('reviews', 'readwrite');
     const store = tx.objectStore('reviews');
@@ -75,7 +76,7 @@ function storeIf(entry, allowed) {
     const request = store.get(entry.roomId);
     request.onsuccess = () => {
       if (!allowed(request.result)) return;
-      store.put(entry);
+      store.put(packed);
       stored = true;
     };
     tx.oncomplete = () => {

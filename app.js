@@ -54,6 +54,17 @@ function write(store, values, key) {
   });
 }
 
+// Safari can refuse to store Blob objects in IndexedDB, so photos are kept as raw bytes.
+async function packReview(entry) {
+  return {...entry, photos: await Promise.all(entry.photos.map(async ({blob, ...photo}) =>
+    (blob ? {...photo, bytes: await blob.arrayBuffer(), type: blob.type} : photo)))};
+}
+
+function unpackReview(entry) {
+  return {...entry, photos: entry.photos.map(({bytes, type, ...photo}) =>
+    (bytes ? {...photo, blob: new Blob([bytes], {type})} : photo))};
+}
+
 function setNotice(message) {
   $('notice').textContent = message;
 }
@@ -300,7 +311,7 @@ $('review-form').addEventListener('submit', async event => {
 });
 
 async function saveEntry(entry) {
-  await write('reviews', [entry]);
+  await write('reviews', [await packReview(entry)]);
   const token = document.querySelector('meta[name="csrf-token"]')?.content;
   if (!token) return window.queueReviewSync?.() ?? 'Saved on this device';
   try {
@@ -437,7 +448,7 @@ async function importReviews(pack) {
     }
     updates.set(review.roomId, {...review, photos});
   }
-  await write('reviews', updates.values());
+  await write('reviews', await Promise.all([...updates.values()].map(packReview)));
   for (const [key, value] of updates) records.set(key, value);
   updateQueue(queue[roomIndex]?.id);
   return updates.size;
@@ -555,7 +566,7 @@ async function start() {
   try {
     db = await openDatabase();
     const all = await read('reviews');
-    records = new Map(all.map(entry => [entry.roomId, entry]));
+    records = new Map(all.map(entry => [entry.roomId, unpackReview(entry)]));
     let pack = embedded ? JSON.parse(embedded.textContent) : await read('packs', 'current');
     const bundled = !pack && Boolean(starter);
     if (bundled) {
