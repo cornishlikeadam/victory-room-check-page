@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-starter-registry="surf-registry.json">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -40,16 +40,15 @@
     <section class="deck" aria-label="Room cards">
       <p id="notice" role="status" aria-live="polite"></p>
       <section id="welcome" class="empty">
-        <h2>Bring your room registry</h2>
-        <p>Import your private registry JSON to load room cards, floor plans and reference photos.</p>
-        <label class="button primary" for="registry-file">Choose registry</label>
+        <h2>Loading Surf rooms…</h2>
       </section>
       <section id="no-results" class="empty" hidden><h2>No cards in this view</h2><p>Change the queue, search or review filter.</p></section>
       <div id="review" hidden>
         <div class="counter"><span id="queue-name"></span><span id="counter"></span></div>
+        <p class="swipe-hint">Swipe the image left for updates or right for a match.</p>
         <article class="card" id="card">
           <div class="media" id="media">
-            <button id="enlarge" type="button" aria-label="Enlarge reference"><img id="picture" alt=""></button>
+            <button id="enlarge" type="button" aria-label="Enlarge reference" hidden></button>
             <div id="missing-picture" hidden>Reference image pending</div>
             <span id="swipe-feedback" aria-hidden="true"></span>
           </div>
@@ -70,7 +69,7 @@
         </div>
         <div class="navigation">
           <button id="previous" type="button" class="quiet">← Previous</button>
-          <span>Swipe left for updates · right for matches</span>
+          <span>Browse without a decision</span>
           <button id="next" type="button" class="quiet">Next →</button>
         </div>
       </div>
@@ -93,7 +92,6 @@
   </dialog>
   <dialog id="image-dialog">
     <form method="dialog" class="dialog-head"><span id="large-caption"></span><button aria-label="Close reference">×</button></form>
-    <img id="large-image" alt="">
   </dialog>
 </body>
 </html>

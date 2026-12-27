@@ -1,6 +1,12 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
+for (const [id, container] of [['picture', 'enlarge'], ['large-image', 'image-dialog']]) {
+  const image = document.createElement('img');
+  image.id = id;
+  image.alt = '';
+  $(container).append(image);
+}
 const labels = {matches: 'Matches', changed: 'Needs update', uncertain: 'Need more evidence', '': 'Note only'};
 const maxPhoto = 30 * 1024 * 1024;
 let registry;
@@ -174,7 +180,8 @@ function showImage(room, index) {
   $('image-tabs').replaceChildren(...room.images.map((image, i) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = image.kind === 'Architectural plan' ? 'Plan' : image.kind === 'Polycam' ? 'Scan' : `Photo ${++count}`;
+    const imageLabels = {'Architectural plan': 'Plan', Polycam: 'Scan', 'Blender draft': '3D draft'};
+    button.textContent = imageLabels[image.kind] || `Photo ${++count}`;
     button.setAttribute('aria-pressed', String(i === index));
     button.addEventListener('click', () => {
       showImage(room, i);
@@ -423,6 +430,12 @@ async function start() {
     if (!pack && document.documentElement.hasAttribute('data-private-registry')) {
       const response = await fetch('registry.json', {cache: 'no-store'});
       if (!response.ok) throw new Error('The private registry could not be loaded. Reopen Room Check.');
+      pack = await response.json();
+    }
+    const starter = document.documentElement.dataset.starterRegistry;
+    if (!pack && starter) {
+      const response = await fetch(starter);
+      if (!response.ok) throw new Error('Could not load the Surf rooms. Refresh to try again.');
       pack = await response.json();
     }
     if (pack) activate(checkRegistry(pack));
