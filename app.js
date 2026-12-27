@@ -261,7 +261,7 @@ $('photos').addEventListener('change', () => {
       skipped.push(file.name);
       continue;
     }
-    if (!draftPhotos.some(photo => photo.name === file.name && photo.blob.size === file.size
+    if (!draftPhotos.some(photo => photo.name === file.name && photo.blob?.size === file.size
         && photo.modified === file.lastModified)) {
       draftPhotos.push({name: file.name, blob: file, modified: file.lastModified});
     }
@@ -302,10 +302,10 @@ $('review-form').addEventListener('submit', async event => {
 async function saveEntry(entry) {
   await write('reviews', [entry]);
   const token = document.querySelector('meta[name="csrf-token"]')?.content;
-  if (!token) return 'Saved on this device';
+  if (!token) return window.queueReviewSync?.() ?? 'Saved on this device';
   try {
     const photos = await Promise.all(entry.photos.map(async photo => ({
-      name: photo.name, modified: photo.modified, data: await dataUrl(photo.blob),
+      name: photo.name, modified: photo.modified, data: await photoData(photo),
     })));
     const response = await fetch('/api/field-review', {
       method: 'POST', headers: {'Content-Type': 'application/json', 'X-Local-Token': token},
@@ -374,6 +374,11 @@ $('history').addEventListener('click', () => {
   $('history-dialog').showModal();
 });
 
+// A review made on another device lists its photos without their contents until they are needed.
+async function photoData(photo) {
+  return dataUrl(photo.blob || await window.loadSyncedPhoto(photo));
+}
+
 function dataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -389,7 +394,7 @@ $('export').addEventListener('click', async () => {
     const reviews = [];
     for (const entry of records.values()) {
       const photos = await Promise.all(entry.photos.map(async photo => ({
-        name: photo.name, modified: photo.modified, data: await dataUrl(photo.blob),
+        name: photo.name, modified: photo.modified, data: await photoData(photo),
       })));
       reviews.push({...entry, photos});
     }
@@ -581,4 +586,4 @@ async function start() {
     setNotice(`Room Check could not open. ${error.message}`);
   }
 }
-start();
+const appReady = start();

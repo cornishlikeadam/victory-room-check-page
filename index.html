@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en" data-starter-registry="surf-registry.json">
+<html lang="en" data-starter-registry="surf-registry.json" data-review-repo="cornishlikeadam/victory-room-reviews">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f4f2ec">
   <title>Room Check · Field review</title>
-  <link rel="stylesheet" href="style.css?v=layouts2">
-  <script src="app.js?v=layouts2" defer></script>
+  <link rel="stylesheet" href="style.css?v=sync1">
+  <script src="app.js?v=sync1" defer></script>
+  <script src="sync.js?v=sync1" defer></script>
 </head>
 <body>
   <header class="top">
@@ -37,9 +38,10 @@
         <label class="button quiet restore" for="review-file">Import reviews</label>
         <input id="review-file" class="visually-hidden" type="file" accept=".json,application/json">
       </div>
-      <p class="storage">Reviews and attached photos stay in this browser. Export them to back up or move to another device.</p>
+      <p class="storage">Every review is saved on this device first, then uploaded to a private repository when online saving is on.</p>
     </aside>
     <section class="deck" aria-label="Room cards">
+      <button id="sync-status" type="button" hidden></button>
       <p id="notice" role="status" aria-live="polite"></p>
       <section id="welcome" class="empty">
         <h2>Loading Surf rooms…</h2>
@@ -96,6 +98,30 @@
       <p id="form-error" role="status"></p>
       <button class="primary" id="save-review" type="submit">Save and continue</button>
     </form>
+  </dialog>
+  <dialog id="sync-dialog" aria-labelledby="sync-title">
+    <header class="dialog-head"><h2 id="sync-title">Online saving</h2><button type="button" id="sync-close" aria-label="Close online saving">×</button></header>
+    <p id="sync-detail" role="status"></p>
+    <div id="sync-setup" hidden>
+      <p>Do this once on this phone. Every review and photo then uploads by itself to your private GitHub repository.</p>
+      <ol>
+        <li><a id="sync-link" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Room+Check+phone&amp;description=Saves+Room+Check+reviews&amp;target_name=cornishlikeadam&amp;expires_in=180&amp;contents=write">Open the GitHub key page</a> and sign in.</li>
+        <li>Under Repository access, choose <b>Only select repositories</b>, then <b>victory-room-reviews</b>.</li>
+        <li>Tap <b>Generate token</b> and copy it.</li>
+        <li>Paste it here.</li>
+      </ol>
+      <form id="sync-form">
+        <input class="visually-hidden" type="text" name="username" value="room-check" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+        <label for="sync-token">GitHub key</label>
+        <input id="sync-token" type="password" name="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+        <p id="sync-error" role="alert"></p>
+        <button id="sync-connect" class="primary" type="submit">Turn on online saving</button>
+      </form>
+    </div>
+    <div id="sync-connected" hidden>
+      <button id="sync-now" class="primary" type="button">Sync now</button>
+      <button id="sync-replace" type="button">Replace key</button>
+    </div>
   </dialog>
   <dialog id="image-dialog">
     <form method="dialog" class="dialog-head"><span id="large-caption"></span><button type="button" id="zoom" aria-pressed="false">Zoom in</button><button aria-label="Close reference">×</button></form>
