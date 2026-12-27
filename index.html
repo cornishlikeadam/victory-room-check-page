@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f2ec">
+  <title>Room Check · Field review</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">▥</span> Room Check</a>
+    <div class="top-actions">
+      <label class="button quiet" for="registry-file">Import registry</label>
+      <input id="registry-file" class="visually-hidden" type="file" accept=".json,application/json">
+      <button id="export" class="quiet" type="button" disabled>Export reviews</button>
+    </div>
+  </header>
+  <main>
+    <aside class="sidebar" aria-label="Room filters">
+      <h1>Field review</h1>
+      <div id="filters" hidden>
+        <label for="floor">Review queue</label>
+        <select id="floor"></select>
+        <label for="query">Find a room</label>
+        <input id="query" type="search" autocomplete="off" placeholder="Room number or type">
+        <label for="status-filter">Show</label>
+        <select id="status-filter">
+          <option value="">All cards</option><option value="open">Awaiting decision</option>
+          <option value="reviewed">Decided</option><option value="changed">Needs update</option>
+        </select>
+        <p class="meter-label" id="progress-label"></p>
+        <progress id="progress" max="1" value="0"></progress>
+        <label class="button quiet restore" for="review-file">Import reviews</label>
+        <input id="review-file" class="visually-hidden" type="file" accept=".json,application/json">
+      </div>
+      <p class="storage">Reviews and attached photos stay in this browser. Export them to back up or move to another device.</p>
+    </aside>
+    <section class="deck" aria-label="Room cards">
+      <p id="notice" role="status" aria-live="polite"></p>
+      <section id="welcome" class="empty">
+        <h2>Bring your room registry</h2>
+        <p>Import your private registry JSON to load room cards, floor plans and reference photos.</p>
+        <label class="button primary" for="registry-file">Choose registry</label>
+      </section>
+      <section id="no-results" class="empty" hidden><h2>No cards in this view</h2><p>Change the queue, search or review filter.</p></section>
+      <div id="review" hidden>
+        <div class="counter"><span id="queue-name"></span><span id="counter"></span></div>
+        <article class="card" id="card">
+          <div class="media" id="media">
+            <button id="enlarge" type="button" aria-label="Enlarge reference"><img id="picture" alt=""></button>
+            <div id="missing-picture" hidden>Reference image pending</div>
+            <span id="swipe-feedback" aria-hidden="true"></span>
+          </div>
+          <div class="gallery-bar"><div id="image-tabs" aria-label="Reference images"></div><span id="image-caption"></span></div>
+          <div class="card-info">
+            <p id="confidence"></p>
+            <h2 id="room-title"></h2>
+            <p id="room-type"></p>
+            <p id="summary"></p>
+            <details id="sources"><summary>Evidence and layout notes</summary><ul id="source-list"></ul></details>
+            <p id="previous-review" hidden></p>
+          </div>
+        </article>
+        <div class="decisions">
+          <button id="different" type="button" class="decision change"><span aria-hidden="true">↶</span> Needs update</button>
+          <button id="note" type="button" class="decision">Add note / photo</button>
+          <button id="matches" type="button" class="decision match"><span aria-hidden="true">✓</span> Matches</button>
+        </div>
+        <div class="navigation">
+          <button id="previous" type="button" class="quiet">← Previous</button>
+          <span>Swipe left for updates · right for matches</span>
+          <button id="next" type="button" class="quiet">Next →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="form-dialog">
+    <form id="review-form">
+      <header class="dialog-head"><h2 id="form-title">Room review</h2><button type="button" id="cancel-review" aria-label="Close review">×</button></header>
+      <label for="decision">Decision</label>
+      <select id="decision"><option value="">Note only</option><option value="matches">Matches</option>
+        <option value="changed">Needs update</option><option value="uncertain">Need more evidence</option></select>
+      <label for="comment">Room notes</label>
+      <textarea id="comment" rows="4" maxlength="4000" placeholder="What did you see?"></textarea>
+      <label for="photos">Attach photos</label>
+      <input id="photos" type="file" accept="image/*" multiple>
+      <ul id="attachments"></ul>
+      <p id="form-error" role="status"></p>
+      <button class="primary" id="save-review" type="submit">Save and continue</button>
+    </form>
+  </dialog>
+  <dialog id="image-dialog">
+    <form method="dialog" class="dialog-head"><span id="large-caption"></span><button aria-label="Close reference">×</button></form>
+    <img id="large-image" alt="">
+  </dialog>
+</body>
+</html>
