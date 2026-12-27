@@ -17,6 +17,7 @@ let imageIndex = 0;
 let draftPhotos = [];
 let gesture;
 let ignoreClickUntil = 0;
+let swipeSaving = false;
 let db;
 
 function openDatabase() {
@@ -146,7 +147,7 @@ function render() {
   addSource(room.planNote);
   if (room.family && room.building === 'Sail') addSource(`Existing layout family ${room.family}`);
   if (room.reference) addSource(`Comparison candidate ${room.reference}. Check orientation and fixtures before reuse.`);
-  if (room.zoomPhotoCount) addSource(`Prior Zoom index · ${room.zoomPhotoCount} images · ${room.zoomCategories}`);
+  if (room.zoomPhotoCount) addSource(`${room.zoomIndexNote || 'Prior Zoom index'} · ${room.zoomCategories}`);
   if (room.legacyKitchen) addSource(`Prior kitchen record · ${room.legacyKitchen}`);
   if (room.legacyBath) addSource(`Prior bath record · ${room.legacyBath}`);
   addSource(room.legacyNotes);
@@ -180,7 +181,8 @@ function showImage(room, index) {
   $('image-tabs').replaceChildren(...room.images.map((image, i) => {
     const button = document.createElement('button');
     button.type = 'button';
-    const imageLabels = {'Architectural plan': 'Plan', Polycam: 'Scan', 'Blender draft': '3D draft'};
+    const imageLabels = {'Architectural plan': 'Plan', Polycam: 'Scan', '3D estimate': '3D',
+      '2D estimate': '2D', 'Scan render': 'Scan render', 'Sail comparison': 'Sail 2106', 'Zoom reference': 'Zoom photo'};
     button.textContent = imageLabels[image.kind] || `Photo ${++count}`;
     button.setAttribute('aria-pressed', String(i === index));
     button.addEventListener('click', () => {
@@ -218,7 +220,7 @@ function displayAttachments() {
 
 function showReview(decision) {
   const room = queue[roomIndex];
-  if (!room || !db) return;
+  if (!room || !db || swipeSaving) return;
   const entry = records.get(room.id);
   $('form-title').textContent = `Review ${room.title.toLowerCase()}`;
   $('decision').value = decision ?? entry?.decision ?? '';
@@ -263,17 +265,92 @@ $('review-form').addEventListener('submit', async event => {
   const save = $('save-review');
   save.disabled = true;
   try {
-    await write('reviews', [entry]);
+    const message = await saveEntry(entry);
     records.set(entry.roomId, entry);
     $('form-dialog').close();
     const following = queue[roomIndex + 1]?.id ?? room.id;
     updateQueue(following, roomIndex);
-    setNotice(`Saved on this device · ${room.title}`);
+    setNotice(`${message} · ${room.title}`);
   } catch (error) {
     $('form-error').textContent = `Could not save. ${error.message}`;
   } finally {
     save.disabled = false;
   }
+});
+
+async function saveEntry(entry) {
+  await write('reviews', [entry]);
+  const token = document.querySelector('meta[name="csrf-token"]')?.content;
+  if (!token) return 'Saved on this device';
+  try {
+    const photos = await Promise.all(entry.photos.map(async photo => ({
+      name: photo.name, modified: photo.modified, data: await dataUrl(photo.blob),
+    })));
+    const response = await fetch('/api/field-review', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Local-Token': token},
+      body: JSON.stringify({...entry, photos}),
+    });
+    return response.ok ? 'Saved to the Room Check workspace' : 'Saved on this device · workspace sync failed';
+  } catch {
+    return 'Saved on this device · workspace sync failed';
+  }
+}
+
+async function matchBySwipe() {
+  const room = queue[roomIndex];
+  if (!room || !db || swipeSaving) return;
+  swipeSaving = true;
+  const prior = records.get(room.id);
+  const entry = {roomId: room.id, building: room.building, floor: room.floor, decision: 'matches',
+    comment: prior?.comment || '', photos: prior?.photos || [],
+    viewedReference: room.images[imageIndex]?.caption || null, updatedAt: new Date().toISOString()};
+  const following = queue[roomIndex + 1]?.id ?? room.id;
+  try {
+    const message = await saveEntry(entry);
+    records.set(room.id, entry);
+    updateQueue(following, roomIndex);
+    setNotice(`${message} · ${room.title} matches`);
+  } catch (error) {
+    setNotice(`Could not save ${room.title}. ${error.message}`);
+  } finally {
+    swipeSaving = false;
+  }
+}
+
+$('history').addEventListener('click', () => {
+  const all = [...records.values()].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  $('history-chart').replaceChildren();
+  for (const decision of ['matches', 'changed', 'uncertain', '']) {
+    const count = all.filter(entry => entry.decision === decision).length;
+    const caption = document.createElement('p');
+    caption.textContent = `${labels[decision]} · ${count}`;
+    const bar = document.createElement('progress');
+    bar.max = all.length || 1;
+    bar.value = count;
+    bar.setAttribute('aria-label', caption.textContent);
+    $('history-chart').append(caption, bar);
+  }
+  $('history-list').replaceChildren(...all.map(entry => {
+    const room = registry.rooms.find(candidate => candidate.id === entry.roomId);
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.textContent = `${room?.title || entry.roomId} · ${labels[entry.decision]}`;
+    button.disabled = !room;
+    button.addEventListener('click', () => {
+      $('history-dialog').close();
+      $('floor').value = floorKey(room);
+      $('query').value = '';
+      $('status-filter').value = '';
+      updateQueue(room.id);
+      showReview();
+    });
+    const note = document.createElement('p');
+    note.textContent = [entry.comment, entry.photos.length ? `${entry.photos.length} photo(s)` : ''].filter(Boolean).join(' · ');
+    item.append(button);
+    if (note.textContent) item.append(note);
+    return item;
+  }));
+  $('history-dialog').showModal();
 });
 
 function dataUrl(blob) {
@@ -404,7 +481,8 @@ function endGesture(event) {
   $('swipe-feedback').textContent = '';
   if (event.type === 'pointerup' && Math.abs(dx) >= 65 && Math.abs(dx) >= 1.3 * Math.abs(dy)) {
     ignoreClickUntil = performance.now() + 400;
-    showReview(dx > 0 ? 'matches' : 'changed');
+    if (dx > 0) matchBySwipe();
+    else showReview('changed');
   }
 }
 $('media').addEventListener('pointerup', endGesture);
@@ -417,7 +495,8 @@ document.addEventListener('keydown', event => {
       || !['ArrowLeft', 'ArrowRight'].includes(event.key)
       || event.target.closest('input, textarea, select, button, a, summary, [contenteditable]')) return;
   event.preventDefault();
-  showReview(event.key === 'ArrowRight' ? 'matches' : 'changed');
+  if (event.key === 'ArrowRight') matchBySwipe();
+  else showReview('changed');
 });
 
 async function start() {

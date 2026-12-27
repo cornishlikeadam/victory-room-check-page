@@ -32,6 +32,7 @@
         </select>
         <p class="meter-label" id="progress-label"></p>
         <progress id="progress" max="1" value="0"></progress>
+        <button id="history" type="button" class="quiet">Review history</button>
         <label class="button quiet restore" for="review-file">Import reviews</label>
         <input id="review-file" class="visually-hidden" type="file" accept=".json,application/json">
       </div>
@@ -75,6 +76,11 @@
       </div>
     </section>
   </main>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <form method="dialog" class="dialog-head"><h2 id="history-title">Review history</h2><button aria-label="Close history">×</button></form>
+    <div id="history-chart"></div>
+    <ul id="history-list"></ul>
+  </dialog>
   <dialog id="form-dialog">
     <form id="review-form">
       <header class="dialog-head"><h2 id="form-title">Room review</h2><button type="button" id="cancel-review" aria-label="Close review">×</button></header>
