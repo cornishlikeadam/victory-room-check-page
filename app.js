@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-for (const [id, container] of [['picture', 'enlarge'], ['large-image', 'image-dialog']]) {
+for (const [id, container] of [['picture', 'enlarge'], ['large-image', 'image-viewport']]) {
   const image = document.createElement('img');
   image.id = id;
   image.alt = '';
@@ -58,7 +58,8 @@ function setNotice(message) {
   $('notice').textContent = message;
 }
 
-function checkRegistry(pack) {
+function checkRegistry(pack, bundled = false) {
+  const localView = /^views\/[a-z0-9-]+\.jpg$/;
   const safePhoto = /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i;
   if (pack?.format !== 'victory-room-registry' || pack.version !== 1 || !Array.isArray(pack.rooms)
       || pack.rooms.length === 0 || typeof pack.assets !== 'object' || !pack.assets) {
@@ -68,7 +69,7 @@ function checkRegistry(pack) {
   for (const room of pack.rooms) {
     if (typeof room?.id !== 'string' || ids.has(room.id) || typeof room.title !== 'string'
         || typeof room.building !== 'string' || !Number.isInteger(room.floor) || !Array.isArray(room.images)
-        || room.images.some(img => !img || !Object.hasOwn(pack.assets, img.asset) || !safePhoto.test(pack.assets[img.asset]))) {
+        || room.images.some(img => !img || !Object.hasOwn(pack.assets, img.asset) || !(safePhoto.test(pack.assets[img.asset]) || (bundled && localView.test(pack.assets[img.asset]))))) {
       throw new Error('This registry contains an invalid room or photo reference.');
     }
     ids.add(room.id);
@@ -83,9 +84,11 @@ function activate(pack) {
   const sorted = [...floors].sort(([a], [b]) => a.localeCompare(b));
   $('floor').replaceChildren(new Option('All floors', ''), ...sorted.map(([key, title]) => new Option(title, key)));
   if (floors.has('Surf:3')) $('floor').value = 'Surf:3';
+  const selected = pack.rooms.find(room => location.hash === '#room-' + room.id);
+  if (selected) $('floor').value = floorKey(selected);
   $('filters').hidden = false;
   $('welcome').hidden = true;
-  updateQueue();
+  updateQueue(selected?.id);
 }
 
 function floorKey(room) {
@@ -135,6 +138,9 @@ function render() {
   $('review').hidden = !room;
   $('no-results').hidden = Boolean(room) || !registry;
   if (!room) return;
+  if (/^\d{4}$/.test(room.id) && location.protocol.startsWith('http')) {
+    history.replaceState(null, '', '#room-' + room.id);
+  }
   $('queue-name').textContent = `${room.building} · Floor ${room.floor}`;
   $('counter').textContent = `${roomIndex + 1} / ${queue.length}`;
   $('room-title').textContent = room.title;
@@ -145,6 +151,8 @@ function render() {
   $('source-list').replaceChildren();
   if (room.sheet) addSource(`${room.sheet} · PDF page ${room.planPage} · ${room.architectTag} · ${room.architectType}`);
   addSource(room.planNote);
+  addSource(room.evidence);
+  addSource(room.layoutBasis);
   if (room.family && room.building === 'Sail') addSource(`Existing layout family ${room.family}`);
   if (room.reference) addSource(`Comparison candidate ${room.reference}. Check orientation and fixtures before reuse.`);
   if (room.zoomPhotoCount) addSource(`${room.zoomIndexNote || 'Prior Zoom index'} · ${room.zoomCategories}`);
@@ -168,11 +176,24 @@ function render() {
 function showImage(room, index) {
   imageIndex = index;
   const ref = room.images[index];
+  // Remove the previous room immediately while the next full-resolution view loads.
+  $('picture').removeAttribute('src');
+  $('picture').onerror = () => {
+    $('missing-picture').textContent = 'Image unavailable. Try another view or refresh the page.';
+    $('missing-picture').hidden = false;
+    $('enlarge').hidden = true;
+  };
   $('enlarge').hidden = !ref;
   $('missing-picture').hidden = Boolean(ref);
   $('image-caption').textContent = ref?.caption || '';
   if (ref) {
     $('picture').src = registry.assets[ref.asset];
+    const next = queue[roomIndex + 1]?.images[0];
+    if (next && index === 0) {
+      const preload = new Image();
+      preload.fetchPriority = 'low';
+      preload.src = registry.assets[next.asset];
+    }
     $('picture').alt = `${ref.kind} for ${room.title}`;
   } else {
     $('picture').removeAttribute('src');
@@ -182,8 +203,8 @@ function showImage(room, index) {
     const button = document.createElement('button');
     button.type = 'button';
     const imageLabels = {'Architectural plan': 'Plan', Polycam: 'Scan', '3D estimate': '3D',
-      '2D estimate': '2D', 'Scan render': 'Scan render', 'Sail comparison': 'Sail 2106', 'Zoom reference': 'Zoom photo'};
-    button.textContent = imageLabels[image.kind] || `Photo ${++count}`;
+      '2D estimate': '2D', Linework: '2D', Overhead: 'Furnished', 'Scan render': 'Scan render', 'Sail comparison': 'Sail 2106', 'Zoom reference': 'Zoom photo'};
+    button.textContent = imageLabels[image.kind] || (['Entry', 'Kitchen', 'Bedroom'].includes(image.kind) && image.kind) || `Photo ${++count}`;
     button.setAttribute('aria-pressed', String(i === index));
     button.addEventListener('click', () => {
       showImage(room, i);
@@ -436,6 +457,7 @@ $('registry-file').addEventListener('change', event => importFile(event.target, 
   checkRegistry(pack);
   await write('packs', [pack], 'current');
   activate(pack);
+  $('return-deck').hidden = !starter;
   setNotice(`Loaded ${pack.rooms.length} cards.`);
 }));
 $('review-file').addEventListener('change', event => importFile(event.target, async pack => {
@@ -452,10 +474,22 @@ $('next').addEventListener('click', () => move(1));
 $('previous').addEventListener('click', () => move(-1));
 $('enlarge').addEventListener('click', () => {
   if (performance.now() < ignoreClickUntil) return;
+  $('zoom').setAttribute('aria-pressed', 'false');
+  $('zoom').textContent = 'Zoom in';
+  $('large-image').classList.remove('magnified');
   $('large-image').src = $('picture').src;
   $('large-image').alt = $('picture').alt;
   $('large-caption').textContent = $('image-caption').textContent;
   $('image-dialog').showModal();
+});
+
+$('zoom').addEventListener('click', () => {
+  const active = $('large-image').classList.toggle('magnified');
+  $('zoom').setAttribute('aria-pressed', String(active));
+  $('zoom').textContent = active ? 'Fit image' : 'Zoom in';
+  const viewport = $('image-viewport');
+  viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+  viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2;
 });
 
 $('media').addEventListener('pointerdown', event => {
@@ -499,6 +533,18 @@ document.addEventListener('keydown', event => {
   else showReview('changed');
 });
 
+const starter = document.documentElement.dataset.starterRegistry ||
+  (document.documentElement.hasAttribute('data-private-registry') ? 'registry.json' : '');
+
+window.addEventListener('hashchange', () => {
+  const room = registry?.rooms.find(r => location.hash === '#room-' + r.id);
+  if (!room || document.querySelector('dialog[open]')) return;
+  $('floor').value = floorKey(room);
+  $('query').value = '';
+  $('status-filter').value = '';
+  updateQueue(room.id);
+});
+
 async function start() {
   const embedded = $('embedded-registry');
   try {
@@ -506,18 +552,31 @@ async function start() {
     const all = await read('reviews');
     records = new Map(all.map(entry => [entry.roomId, entry]));
     let pack = embedded ? JSON.parse(embedded.textContent) : await read('packs', 'current');
-    if (!pack && document.documentElement.hasAttribute('data-private-registry')) {
-      const response = await fetch('registry.json', {cache: 'no-store'});
-      if (!response.ok) throw new Error('The private registry could not be loaded. Reopen Room Check.');
+    const bundled = !pack && Boolean(starter);
+    if (bundled) {
+      const response = await fetch(starter, {cache: 'no-cache'});
+      if (!response.ok) throw new Error('Could not load room layouts. Reopen Room Check and try again.');
       pack = await response.json();
     }
-    const starter = document.documentElement.dataset.starterRegistry;
-    if (!pack && starter) {
-      const response = await fetch(starter);
-      if (!response.ok) throw new Error('Could not load the Surf rooms. Refresh to try again.');
-      pack = await response.json();
-    }
-    if (pack) activate(checkRegistry(pack));
+    if (pack) activate(checkRegistry(pack, bundled));
+    $('return-deck').hidden = !starter || bundled;
+    $('return-deck').onclick = async () => {
+      try {
+        const response = await fetch(starter, {cache: 'no-cache'});
+        const fresh = checkRegistry(await response.json(), true);
+        const tx = db.transaction('packs', 'readwrite');
+        tx.objectStore('packs').delete('current');
+        tx.oncomplete = () => {
+          $('query').value = '';
+          $('status-filter').value = '';
+          activate(fresh);
+          $('return-deck').hidden = true;
+          setNotice('Loaded the latest room layouts. Reviews are unchanged.');
+        };
+      } catch {
+        setNotice('Could not open the latest layouts. Your imported registry is still available.');
+      }
+    };
   } catch (error) {
     setNotice(`Room Check could not open. ${error.message}`);
   }

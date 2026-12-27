@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f4f2ec">
   <title>Room Check · Field review</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=layouts2">
+  <script src="app.js?v=layouts2" defer></script>
 </head>
 <body>
   <header class="top">
@@ -21,6 +21,7 @@
     <aside class="sidebar" aria-label="Room filters">
       <h1>Field review</h1>
       <div id="filters" hidden>
+        <button type="button" id="return-deck" hidden>Use latest Surf and Sail layouts</button>
         <label for="floor">Review queue</label>
         <select id="floor"></select>
         <label for="query">Find a room</label>
@@ -97,7 +98,8 @@
     </form>
   </dialog>
   <dialog id="image-dialog">
-    <form method="dialog" class="dialog-head"><span id="large-caption"></span><button aria-label="Close reference">×</button></form>
+    <form method="dialog" class="dialog-head"><span id="large-caption"></span><button type="button" id="zoom" aria-pressed="false">Zoom in</button><button aria-label="Close reference">×</button></form>
+    <div id="image-viewport"></div>
   </dialog>
 </body>
 </html>

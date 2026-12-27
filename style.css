@@ -91,6 +91,9 @@ dialog::backdrop { background: #15211bc4; }
 #attachments li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .35rem 0; overflow-wrap: anywhere; }
 #form-error { color: var(--rust); }
 #image-dialog { width: min(95vw, 1050px); }
+#image-viewport { overflow: auto; max-height: 72dvh; overscroll-behavior: contain; }
+#zoom { white-space: nowrap; }
+#large-image.magnified { width: max(205%, 1050px); max-height: none; max-width: none; }
 #large-image { width: 100%; max-height: 74dvh; object-fit: contain; display: block; }
 @media (max-width: 660px) {
   main { grid-template-columns: 1fr; gap: .8rem; padding: .85rem; }
