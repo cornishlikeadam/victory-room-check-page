@@ -94,11 +94,14 @@ function activate(pack) {
   const floors = new Map();
   for (const room of pack.rooms) floors.set(floorKey(room), `${room.building} · Floor ${room.floor}`);
   const sorted = [...floors].sort(([a], [b]) => a.localeCompare(b));
-  $('floor').replaceChildren(new Option('All floors', ''), ...sorted.map(([key, title]) => new Option(title, key)));
-  // Surf is walked top to bottom.
-  if (floors.has('Surf:4')) $('floor').value = 'Surf:4';
+  const asked = pack.rooms.filter(room => room.ask).length;
+  $('floor').replaceChildren(...(asked ? [new Option(`Check these first (${asked})`, 'check')] : []),
+    new Option('All floors', ''), ...sorted.map(([key, title]) => new Option(title, key)));
+  // The open questions come first. Without any, Surf is walked top to bottom.
+  if (asked) $('floor').value = 'check';
+  else if (floors.has('Surf:4')) $('floor').value = 'Surf:4';
   const selected = pack.rooms.find(room => location.hash === '#room-' + room.id);
-  if (selected) $('floor').value = floorKey(selected);
+  if (selected && !selected.ask) $('floor').value = floorKey(selected);
   $('filters').hidden = false;
   $('welcome').hidden = true;
   updateQueue(selected?.id);
@@ -112,7 +115,7 @@ function updateQueue(preferred, fallback = 0) {
   const floor = $('floor').value;
   const query = $('query').value.trim().toLowerCase();
   const filter = $('status-filter').value;
-  const base = (registry?.rooms || []).filter(room => !floor || floorKey(room) === floor);
+  const base = (registry?.rooms || []).filter(room => !floor || (floor === 'check' ? room.ask : floorKey(room) === floor));
   const decided = base.filter(room => ['matches', 'changed'].includes(records.get(room.id)?.decision)).length;
   $('progress').max = base.length || 1;
   $('progress').value = decided;
@@ -124,7 +127,7 @@ function updateQueue(preferred, fallback = 0) {
     const matchesText = `${room.id} ${room.title} ${room.type} ${room.architectTag || ''}`.toLowerCase().includes(query);
     return matchesText && (!filter || (filter === 'open' && !isDecided)
       || (filter === 'reviewed' && isDecided) || (filter === 'changed' && decision === 'changed'));
-  }).sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2) || a.id.localeCompare(b.id));
+  }).sort((a, b) => (floor === 'check' && a.walk - b.walk) || (a.priority ?? 2) - (b.priority ?? 2) || a.id.localeCompare(b.id));
   const existing = queue.findIndex(room => room.id === preferred);
   roomIndex = existing < 0 ? Math.max(0, Math.min(fallback, queue.length - 1)) : existing;
   render();
@@ -160,6 +163,8 @@ function render() {
   $('room-type').textContent = room.type;
   $('confidence').textContent = room.confidence;
   $('summary').textContent = room.summary;
+  $('ask').hidden = !room.ask;
+  $('ask-text').textContent = room.ask || '';
   $('sources').open = false;
   $('source-list').replaceChildren();
   if (room.sheet) addSource(`${room.sheet} · PDF page ${room.planPage} · ${room.architectTag} · ${room.architectType}`);

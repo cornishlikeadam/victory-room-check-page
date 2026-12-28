@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f4f2ec">
   <title>Room Check · Field review</title>
-  <link rel="stylesheet" href="style.css?v=sync2">
-  <script src="app.js?v=masters1" defer></script>
+  <link rel="stylesheet" href="style.css?v=checks1">
+  <script src="app.js?v=checks1" defer></script>
   <script src="sync.js?v=sync2" defer></script>
 </head>
 <body>
@@ -22,7 +22,7 @@
     <aside class="sidebar" aria-label="Room filters">
       <h1>Field review</h1>
       <div id="filters" hidden>
-        <button type="button" id="return-deck" hidden>Use latest Surf and Sail layouts</button>
+        <button type="button" id="return-deck" hidden>Use latest room layouts</button>
         <label for="floor">Review queue</label>
         <select id="floor"></select>
         <label for="query">Find a room</label>
@@ -44,7 +44,7 @@
       <button id="sync-status" type="button" hidden></button>
       <p id="notice" role="status" aria-live="polite"></p>
       <section id="welcome" class="empty">
-        <h2>Loading Surf rooms…</h2>
+        <h2>Loading rooms…</h2>
       </section>
       <section id="no-results" class="empty" hidden><h2>No cards in this view</h2><p>Change the queue, search or review filter.</p></section>
       <div id="review" hidden>
@@ -61,6 +61,7 @@
             <p id="confidence"></p>
             <h2 id="room-title"></h2>
             <p id="room-type"></p>
+            <div id="ask" hidden><strong>Please check</strong><p id="ask-text"></p></div>
             <p id="summary"></p>
             <details id="sources"><summary>Evidence and layout notes</summary><ul id="source-list"></ul></details>
             <p id="previous-review" hidden></p>
