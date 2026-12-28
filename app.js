@@ -69,8 +69,9 @@ function setNotice(message) {
   $('notice').textContent = message;
 }
 
+const localView = /^views\/[a-z0-9-]+\.jpg$/;
+
 function checkRegistry(pack, bundled = false) {
-  const localView = /^views\/[a-z0-9-]+\.jpg$/;
   const safePhoto = /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i;
   if (pack?.format !== 'victory-room-registry' || pack.version !== 1 || !Array.isArray(pack.rooms)
       || pack.rooms.length === 0 || typeof pack.assets !== 'object' || !pack.assets) {
@@ -184,10 +185,16 @@ function render() {
   showImage(room, 0);
 }
 
+function cardImage(ref) {
+  const full = registry.assets[ref.asset];
+  const preview = registry.assets[ref.asset + ':preview'];
+  return localView.test(full) && localView.test(preview) ? preview : full;
+}
+
 function showImage(room, index) {
   imageIndex = index;
   const ref = room.images[index];
-  // Remove the previous room immediately while the next full-resolution view loads.
+  // Remove the previous room immediately while the next view loads.
   $('picture').removeAttribute('src');
   $('picture').onerror = () => {
     $('missing-picture').textContent = 'Image unavailable. Try another view or refresh the page.';
@@ -198,12 +205,12 @@ function showImage(room, index) {
   $('missing-picture').hidden = Boolean(ref);
   $('image-caption').textContent = ref?.caption || '';
   if (ref) {
-    $('picture').src = registry.assets[ref.asset];
+    $('picture').src = cardImage(ref);
     const next = queue[roomIndex + 1]?.images[0];
     if (next && index === 0) {
       const preload = new Image();
       preload.fetchPriority = 'low';
-      preload.src = registry.assets[next.asset];
+      preload.src = cardImage(next);
     }
     $('picture').alt = `${ref.kind} for ${room.title}`;
   } else {
@@ -493,7 +500,9 @@ $('enlarge').addEventListener('click', () => {
   $('zoom').setAttribute('aria-pressed', 'false');
   $('zoom').textContent = 'Zoom in';
   $('large-image').classList.remove('magnified');
-  $('large-image').src = $('picture').src;
+  const current = queue[roomIndex]?.images[imageIndex];
+  if (!current) return;
+  $('large-image').src = registry.assets[current.asset];
   $('large-image').alt = $('picture').alt;
   $('large-caption').textContent = $('image-caption').textContent;
   $('image-dialog').showModal();
