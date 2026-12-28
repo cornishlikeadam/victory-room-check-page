@@ -95,7 +95,8 @@ function activate(pack) {
   for (const room of pack.rooms) floors.set(floorKey(room), `${room.building} · Floor ${room.floor}`);
   const sorted = [...floors].sort(([a], [b]) => a.localeCompare(b));
   $('floor').replaceChildren(new Option('All floors', ''), ...sorted.map(([key, title]) => new Option(title, key)));
-  if (floors.has('Surf:3')) $('floor').value = 'Surf:3';
+  // Surf is walked top to bottom.
+  if (floors.has('Surf:4')) $('floor').value = 'Surf:4';
   const selected = pack.rooms.find(room => location.hash === '#room-' + room.id);
   if (selected) $('floor').value = floorKey(selected);
   $('filters').hidden = false;
