@@ -154,7 +154,7 @@ function render() {
   $('review').hidden = !room;
   $('no-results').hidden = Boolean(room) || !registry;
   if (!room) return;
-  if (/^\d{4}$/.test(room.id) && location.protocol.startsWith('http')) {
+  if (/^\d{4}$/.test(room.id) && location.protocol.startsWith('http') && !location.hash.startsWith('#key=')) {
     history.replaceState(null, '', '#room-' + room.id);
   }
   $('queue-name').textContent = `${room.building} · Floor ${room.floor}`;

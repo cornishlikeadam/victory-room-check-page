@@ -50,7 +50,7 @@ progress { width: 100%; accent-color: var(--green); }
 #history-list li { border-top: 1px solid var(--line); padding: .55rem 0; }
 #history-list li p { margin: .35rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 #sync-status { width: 100%; text-align: left; margin-bottom: .6rem; font-size: .88rem; font-weight: 650; color: var(--green); background: #e5eee7; }
-#sync-status[data-state=warn] { color: var(--rust); background: #f6e7e0; border-color: #caaa9b; }
+#sync-status[data-state=warn] { color: #fff; background: var(--rust); border-color: var(--rust); font-size: 1rem; }
 #sync-setup ol { padding-left: 1.3rem; }
 #sync-setup li { margin: .45rem 0; }
 #sync-error { color: var(--rust); }

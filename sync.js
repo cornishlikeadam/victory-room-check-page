@@ -9,6 +9,7 @@ const sync = {
   again: false,
   timer: 0,
   problem: '',
+  warned: false, // the set-up box opens by itself once per visit after a review that could not be sent
   uploaded: new WeakMap(), // photo blob -> git sha, so a retry does not resend the photo
 };
 
@@ -48,7 +49,7 @@ function showSync() {
   let text;
   let state = 'ok';
   if (!connected) {
-    text = 'Saved on this device only. Tap to save online.';
+    text = 'NOT SENT YET. Your reviews are only on this phone. Tap here to turn on online saving.';
     state = 'warn';
   } else if (sync.problem) {
     text = count ? `${count} ${plural} not uploaded. ${sync.problem}` : sync.problem;
@@ -208,7 +209,11 @@ function runSync() {
 window.queueReviewSync = () => {
   if (!syncToken()) {
     setTimeout(showSync);
-    return 'Saved on this device only';
+    if (!sync.warned) {
+      sync.warned = true;
+      setTimeout(openSync, 400);
+    }
+    return 'Saved on this phone, not sent yet';
   }
   clearTimeout(sync.timer);
   sync.timer = setTimeout(runSync, 1200);
@@ -223,11 +228,39 @@ window.loadSyncedPhoto = async photo => {
   return new Blob([blob], {type});
 };
 
-$('sync-status').addEventListener('click', () => {
+function openSync() {
   showSync();
   $('sync-error').textContent = '';
-  $('sync-dialog').showModal();
-});
+  if (!document.querySelector('dialog[open]')) $('sync-dialog').showModal();
+}
+
+// A harmless write proves the key can save, not only read.
+async function connect(token) {
+  await github('/git/blobs', {method: 'POST', token, body: {content: 'Room Check connection test', encoding: 'utf-8'}});
+  localStorage.setItem(sync.key, token);
+  sync.problem = '';
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+// The private set-up link ends in #key=... Browsers never send that part to the web server.
+async function connectFromLink() {
+  const token = location.hash.match(/^#key=(github_pat_\w+)$/)?.[1];
+  if (!token) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  setNotice('Turning on online saving…');
+  try {
+    await connect(token);
+    setNotice('Online saving is on. Everything you review on this phone is now sent by itself.');
+    runSync();
+  } catch (error) {
+    setNotice('');
+    openSync();
+    $('sync-token').value = token;
+    $('sync-error').textContent = error.message;
+  }
+}
+
+$('sync-status').addEventListener('click', openSync);
 $('sync-close').addEventListener('click', () => $('sync-dialog').close());
 $('sync-now').addEventListener('click', runSync);
 $('sync-replace').addEventListener('click', () => {
@@ -245,12 +278,8 @@ $('sync-form').addEventListener('submit', async event => {
   }
   $('sync-connect').disabled = true;
   try {
-    // A harmless write proves the key can save, not only read.
-    await github('/git/blobs', {method: 'POST', token, body: {content: 'Room Check connection test', encoding: 'utf-8'}});
-    localStorage.setItem(sync.key, token);
+    await connect(token);
     $('sync-token').value = '';
-    sync.problem = '';
-    navigator.storage?.persist?.().catch(() => {});
     $('sync-dialog').close();
     runSync();
   } catch (error) {
@@ -265,4 +294,5 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') runSync();
 });
 $('sync-status').hidden = false;
-appReady.then(runSync);
+window.addEventListener('hashchange', connectFromLink);
+appReady.then(runSync).then(connectFromLink);
