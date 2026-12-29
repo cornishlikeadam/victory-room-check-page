@@ -15,6 +15,11 @@ const sync = {
 
 const syncToken = () => localStorage.getItem(sync.key) || '';
 const waiting = () => [...records.values()].filter(entry => entry.syncedAt !== entry.updatedAt);
+// Without a key the reviewer hands the reviews over as a file. sentAt marks those; syncedAt stays for GitHub.
+const unsent = () => waiting().filter(entry => entry.sentAt !== entry.updatedAt);
+const maxPack = 60 * 1024 * 1024; // photos beyond this go into a second file, so the phone does not run out of memory
+let outgoing = null; // {file, entries, left}: made before the tap, because Safari shares only straight from a tap
+let outgoingTurn = 0;
 
 async function github(path, {method = 'GET', body, raw = false, token = syncToken()} = {}) {
   let response;
@@ -49,8 +54,10 @@ function showSync() {
   let text;
   let state = 'ok';
   if (!connected) {
-    text = 'NOT SENT YET. Your reviews are only on this phone. Tap here to turn on online saving.';
-    state = 'warn';
+    const left = unsent().length;
+    text = left ? `${left} ${left === 1 ? 'review is' : 'reviews are'} only on this phone. Tap here to send.`
+      : records.size ? 'All reviews on this phone are sent' : 'Review some rooms, then tap here to send them';
+    state = left ? 'warn' : 'ok';
   } else if (sync.problem) {
     text = count ? `${count} ${plural} not uploaded. ${sync.problem}` : sync.problem;
     state = 'warn';
@@ -62,7 +69,8 @@ function showSync() {
   }
   $('sync-status').textContent = text;
   $('sync-status').dataset.state = state;
-  $('sync-detail').textContent = connected ? text : 'Right now your reviews are only on this phone.';
+  $('sync-detail').textContent = connected || !unsent().length ? text
+    : `Not sent yet: ${unsent().length}. Only this phone has ${unsent().length === 1 ? 'it' : 'them'}.`;
   $('sync-setup').hidden = connected;
   $('sync-connected').hidden = !connected;
 }
@@ -149,7 +157,7 @@ async function syncOnce() {
     const photos = [];
     for (const photo of entry.photos) photos.push(await uploadPhoto(photo, entry.roomId));
     for (const {path, sha} of photos) items.push({path, mode: '100644', type: 'blob', sha});
-    const {syncedAt, remoteSha, ...plain} = entry;
+    const {syncedAt, sentAt, remoteSha, ...plain} = entry;
     const content = JSON.stringify({...plain,
       photos: photos.map(({name, modified, path, sha}) => ({name, modified, path, sha}))}, null, 2) + '\n';
     items.push({path: `reviews/${entry.roomId}.json`, mode: '100644', type: 'blob', content});
@@ -228,8 +236,83 @@ window.loadSyncedPhoto = async photo => {
   return new Blob([blob], {type});
 };
 
+async function preparePack() {
+  const turn = ++outgoingTurn;
+  outgoing = null;
+  const button = $('sync-send');
+  button.disabled = true;
+  button.textContent = 'Getting your reviews ready…';
+  $('sync-send-note').textContent = '';
+  const again = !unsent().length;
+  const all = again ? [...records.values()] : unsent();
+  if (!all.length) {
+    button.textContent = 'Nothing to send yet';
+    return;
+  }
+  try {
+    const parts = [];
+    const entries = [];
+    let size = 0;
+    for (const entry of all) {
+      if (entries.length && size + entry.photos.reduce((sum, photo) => sum + (photo.blob?.size || 0), 0) > maxPack) continue;
+      const photos = [];
+      for (const {blob, name, modified, path, sha} of entry.photos) {
+        photos.push(blob ? {name, modified, data: await dataUrl(blob)} : {name, modified, path, sha});
+        size += blob?.size || 0;
+      }
+      const {roomId, decision, comment, updatedAt} = entry;
+      parts.push(`${parts.length ? ',' : ''}${JSON.stringify({roomId, decision, comment, updatedAt, photos})}`);
+      entries.push(entry);
+    }
+    if (turn !== outgoingTurn) return;
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    // Plain text, because some phones refuse to share a .json file.
+    const file = new File(['{"format":"victory-room-reviews","version":1,"reviews":[', ...parts, ']}\n'],
+      `room-check-reviews-${stamp}.txt`, {type: 'text/plain'});
+    outgoing = {file, entries, left: all.length - entries.length};
+    button.textContent = `${again ? 'Send all' : 'Send'} ${entries.length} ${entries.length === 1 ? 'review' : 'reviews'}${again ? ' again' : ''}`;
+    button.disabled = false;
+    if (outgoing.left) $('sync-send-note').textContent = `Lots of photos, so the other ${outgoing.left} go in the next file.`;
+  } catch (error) {
+    if (turn !== outgoingTurn) return;
+    button.textContent = 'Could not get the reviews ready';
+    $('sync-send-note').textContent = `${error.message} Close this box and open it again.`;
+  }
+}
+
+async function sendPack() {
+  if (!outgoing) return;
+  const {file, entries, left} = outgoing;
+  let shared = false;
+  if (navigator.canShare?.({files: [file]})) {
+    try {
+      await navigator.share({files: [file]});
+      shared = true;
+    } catch (error) {
+      $('sync-send-note').textContent = error.name === 'AbortError' ? 'Not sent. Tap Send to try again.'
+        : `The phone did not open the share menu. ${error.message}`;
+      return;
+    }
+  } else {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  for (const entry of entries) {
+    await storeIf({...entry, sentAt: entry.updatedAt}, old => old?.updatedAt === entry.updatedAt);
+  }
+  showSync();
+  await preparePack();
+  $('sync-send-note').textContent = `${shared ? 'Handed over' : 'Saved to Downloads:'} ${entries.length} ${entries.length === 1 ? 'review' : 'reviews'}.`
+    + (left ? ` ${left} more to send. Tap Send again.` : ' You can close this box.');
+}
+
 function openSync() {
   showSync();
+  if (!syncToken()) preparePack();
   $('sync-error').textContent = '';
   if (!document.querySelector('dialog[open]')) $('sync-dialog').showModal();
 }
@@ -255,6 +338,7 @@ async function connectFromLink() {
   } catch (error) {
     setNotice('');
     openSync();
+    $('sync-key').open = true;
     $('sync-token').value = token;
     $('sync-error').textContent = error.message;
   }
@@ -263,10 +347,12 @@ async function connectFromLink() {
 $('sync-status').addEventListener('click', openSync);
 $('sync-close').addEventListener('click', () => $('sync-dialog').close());
 $('sync-now').addEventListener('click', runSync);
+$('sync-send').addEventListener('click', sendPack);
 $('sync-replace').addEventListener('click', () => {
   localStorage.removeItem(sync.key);
   sync.problem = '';
   showSync();
+  preparePack();
 });
 $('sync-form').addEventListener('submit', async event => {
   event.preventDefault();

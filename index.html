@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f4f2ec">
   <title>Room Check · Field review</title>
-  <link rel="stylesheet" href="style.css?v=sync3">
-  <script src="app.js?v=sync3" defer></script>
-  <script src="sync.js?v=sync4" defer></script>
+  <link rel="stylesheet" href="style.css?v=sync5">
+  <script src="app.js?v=sync5" defer></script>
+  <script src="sync.js?v=sync5" defer></script>
 </head>
 <body>
   <header class="top">
@@ -38,7 +38,7 @@
         <label class="button quiet restore" for="review-file">Import reviews</label>
         <input id="review-file" class="visually-hidden" type="file" accept=".json,application/json">
       </div>
-      <p class="storage">Every review is saved on this device first, then uploaded to a private repository when online saving is on.</p>
+      <p class="storage">Every review is saved on this device first, then sent when you tap Send, or by itself once a GitHub key is added.</p>
     </aside>
     <section class="deck" aria-label="Room cards">
       <button id="sync-status" type="button" hidden></button>
@@ -101,9 +101,17 @@
     </form>
   </dialog>
   <dialog id="sync-dialog" aria-labelledby="sync-title">
-    <header class="dialog-head"><h2 id="sync-title">Online saving</h2><button type="button" id="sync-close" aria-label="Close online saving">×</button></header>
+    <header class="dialog-head"><h2 id="sync-title">Send my reviews</h2><button type="button" id="sync-close" aria-label="Close this box">×</button></header>
     <p id="sync-detail" role="status"></p>
     <div id="sync-setup" hidden>
+      <button id="sync-send" class="primary" type="button" disabled>Send</button>
+      <p id="sync-send-note" role="status"></p>
+      <ol>
+        <li>Tap <b>Send</b>.</li>
+        <li>Choose <b>Save to Files</b>.</li>
+        <li>Choose <b>iCloud Drive</b>, then <b>Save</b>. Your Mac picks it up from there.</li>
+      </ol>
+      <details id="sync-key"><summary>Send by itself, with no tapping</summary>
       <p>Do this once on this phone. Every review and photo then uploads by itself to your private GitHub repository.</p>
       <ol>
         <li><a id="sync-link" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Room+Check+phone&amp;description=Saves+Room+Check+reviews&amp;target_name=cornishlikeadam&amp;expires_in=180&amp;contents=write">Open the GitHub key page</a> and sign in.</li>
@@ -118,6 +126,7 @@
         <p id="sync-error" role="alert"></p>
         <button id="sync-connect" class="primary" type="submit">Turn on online saving</button>
       </form>
+      </details>
     </div>
     <div id="sync-connected" hidden>
       <button id="sync-now" class="primary" type="button">Sync now</button>
