@@ -228,7 +228,7 @@ function showImage(room, index) {
     button.type = 'button';
     const imageLabels = {'Architectural plan': 'Plan', Polycam: 'Scan', '3D estimate': '3D',
       '2D estimate': '2D', Linework: '2D', Overhead: 'Furnished', 'Scan render': 'Scan render', 'Sail comparison': 'Sail 2106', 'Zoom reference': 'Zoom photo'};
-    button.textContent = imageLabels[image.kind] || (['Entry', 'Kitchen', 'Bedroom'].includes(image.kind) && image.kind) || `Photo ${++count}`;
+    button.textContent = imageLabels[image.kind] || (['Entry', 'Living', 'Kitchen', 'Bedroom'].includes(image.kind) && image.kind) || `Photo ${++count}`;
     button.setAttribute('aria-pressed', String(i === index));
     button.addEventListener('click', () => {
       showImage(room, i);
