@@ -62,7 +62,7 @@ function showSync() {
   }
   $('sync-status').textContent = text;
   $('sync-status').dataset.state = state;
-  $('sync-detail').textContent = text;
+  $('sync-detail').textContent = connected ? text : 'Right now your reviews are only on this phone.';
   $('sync-setup').hidden = connected;
   $('sync-connected').hidden = !connected;
 }
